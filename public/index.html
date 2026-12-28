@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Linie 7</title>
+<meta name="claude:search" content="Linie 7 ist ein 3D-Bus-Simulator auf Deutsch. Man fährt Buslinien durch die erfundene Hafenstadt Kranichhafen, hält genau an Haltestellen, verkauft Tickets und bekommt am Ende bis zu fünf Sterne und Geld. Fahrspiel wie ein kleiner Omnibus-Simulator mit Tag, Nacht, Regen, KI-Verkehr und Touch-Steuerung.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Linie 7: 3D-Bus-Simulator für PC, iPad und Handy. Fahre Buslinien durch Kranichhafen.">
+<meta name="theme-color" content="#0f3d3a">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+</head>
+<body>
+<canvas id="view" aria-label="Spielansicht"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M11 4 2.5 12l8.5 8v-5h10V9H11z"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m13 4 8.5 8-8.5 8v-5H3V9h10z"/></symbol>
+<symbol id="i-door" viewBox="0 0 24 24"><path d="M4 2h16v20H4zm2 2v7h4.8V4zm7.2 0v7H18V4zM6 13v7h4.8v-7zm7.2 0v7H18v-7z" fill-rule="evenodd"/></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zm0 1.8a5.7 5.7 0 1 1 0 11.4 5.7 5.7 0 0 1 0-11.4zM3.6 5.3 2.1 4.2a12.6 12.6 0 0 0 0 15.6l1.5-1.1a10.7 10.7 0 0 1 0-13.4zm16.8 0 1.5-1.1a12.6 12.6 0 0 1 0 15.6l-1.5-1.1a10.7 10.7 0 0 0 0-13.4z"/><path d="M10 8h2.6a2.6 2.6 0 0 1 0 5.2H11.7V16H10zm1.7 1.5v2.2h.8a1.1 1.1 0 0 0 0-2.2z" fill-rule="evenodd"/></symbol>
+<symbol id="i-light" viewBox="0 0 24 24"><path d="M13 5c5 0 9 3 9 7s-4 7-9 7c-1.5-2-2-4.5-2-7s.5-5 2-7zM2 6l7 1.2v1.8L2 7.8zm0 4.7 6.7.4v1.8L2 12.5zm0 5.5 7-1.2v1.8L2 18z"/></symbol>
+<symbol id="i-horn" viewBox="0 0 24 24"><path d="M3 9.5h4L15 4v16l-8-5.5H3zm14.5-1a5 5 0 0 1 0 7l-1.2-1.2a3.3 3.3 0 0 0 0-4.6zm2.6-2.6a8.7 8.7 0 0 1 0 12.2l-1.2-1.2a7 7 0 0 0 0-9.8z"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><path d="M8.5 5 7 7.5H2V20h20V7.5h-5L15.5 5zM12 9a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" fill-rule="evenodd"/></symbol>
+<symbol id="i-wipe" viewBox="0 0 24 24"><path d="M2 9c5.5-5 14.5-5 20 0l-4 7.5c-2-1.5-4-1.9-5.3-2L8 5.9 6.5 6.7l4.6 7.8c-1.9.2-3.6.8-5.1 2zm9 8.5a2 2 0 1 1 2 3.5 2 2 0 0 1-2-3.5z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 18l-6.3 3.4 1.3-7.1L1.8 9.4l7.1-.9z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zm2 0h6V7a3 3 0 0 0-6 0z" fill-rule="evenodd"/></symbol>
+<symbol id="i-pax" viewBox="0 0 24 24"><path d="M12 2.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21c0-5 3.5-8.5 8-8.5s8 3.5 8 8.5z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M10 2h4l.6 2.7 2 .8 2.3-1.5 2.9 2.9-1.5 2.3.8 2L23.8 12l-2.7 2-.8 2 1.5 2.3-2.9 2.9-2.3-1.5-2 .8L14 23h-4l-.6-2.5-2-.8-2.3 1.5-2.9-2.9 1.5-2.3-.8-2L.2 12l2.7-1.8.8-2-1.5-2.3 2.9-2.9 2.3 1.5 2-.8zm2 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" fill-rule="evenodd"/></symbol>
+</defs></svg>
+
+<div id="load" class="screen"><div class="loadbox"><div class="logo"><span>Linie</span><b>7</b></div><div class="bar"><i id="loadbar"></i></div><p id="loadtxt">Der Bus wird aufgeschlossen</p></div></div>
+
+<!-- Anzeige während der Fahrt -->
+<div id="hud" hidden>
+  <section id="card"><b id="lno">7</b><div><small id="nlabel">Nächste Haltestelle</small><strong id="nname"></strong><span id="ntime"></span></div></section>
+  <section id="nav"><svg id="navarrow" viewBox="0 0 64 64"><path id="navpath" d="M32 58V14M16 28 32 10l16 18"/></svg><div><strong id="navd"></strong><span id="navt"></span></div></section>
+  <section id="mapbox"><canvas id="map" width="360" height="360" aria-label="Karte"></canvas><button id="b-pause" aria-label="Pause"><svg><use href="#i-pause"/></svg></button></section>
+  <section id="mood"><svg id="face" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><circle class="e" cx="14" cy="16" r="2.4"/><circle class="e" cx="26" cy="16" r="2.4"/><path id="mouth" d="M11 25q9 8 18 0"/></svg><div class="mb"><i id="moodbar"></i></div><span class="px"><svg><use href="#i-pax"/></svg><b id="paxn">0</b></span><span class="px" id="cash"></span></section>
+  <div id="says" aria-live="polite"></div>
+  <div id="toasts" role="status"></div>
+  <section id="assist" hidden><div class="ax"><i id="ago"></i><u></u></div><p><strong id="ad"></strong><span id="ag"></span></p></section>
+  <section id="dash">
+    <button class="lamp" data-k="KeyQ" id="d-left" aria-label="Blinker links"><svg><use href="#i-left"/></svg><kbd>Q</kbd></button>
+    <button class="lamp" data-k="Space" id="d-hand" aria-label="Haltebremse"><svg><use href="#i-hand"/></svg><kbd>Leer</kbd></button>
+    <button class="lamp" data-k="KeyT" id="d-door" aria-label="Türen"><svg><use href="#i-door"/></svg><kbd>T</kbd></button>
+    <div id="speed"><b id="kmh">0</b><small>km/h</small><i id="gear">D</i></div><div id="limit">50</div>
+    <button class="lamp" data-k="KeyL" id="d-light" aria-label="Licht"><svg><use href="#i-light"/></svg><kbd>L</kbd></button>
+    <button class="lamp" data-k="KeyV" id="d-wipe" aria-label="Scheibenwischer"><svg><use href="#i-wipe"/></svg><kbd>V</kbd></button>
+    <button class="lamp" data-k="KeyE" id="d-right" aria-label="Blinker rechts"><svg><use href="#i-right"/></svg><kbd>E</kbd></button>
+    <div id="brk"><i id="brkbar"></i></div>
+  </section>
+  <div id="touch" hidden>
+    <div id="twheel" aria-label="Lenkrad"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="84" class="rim"/><path class="spoke" d="M100 100 24 84M100 100l76-16M100 100v78"/><circle cx="100" cy="100" r="26" class="hub"/><path class="mark" d="M92 12h16v14H92z"/></svg></div>
+    <div class="tb l"><button data-k="KeyQ" id="t-left"><svg><use href="#i-left"/></svg></button><button data-k="KeyE" id="t-right"><svg><use href="#i-right"/></svg></button></div>
+    <div class="tb r"><button data-k="KeyT" id="t-door" class="big"><svg><use href="#i-door"/></svg><em>Türen</em></button><button data-k="Space" id="t-hand"><svg><use href="#i-hand"/></svg></button><button data-k="KeyC"><svg><use href="#i-cam"/></svg></button><button data-k="KeyL" id="t-light"><svg><use href="#i-light"/></svg></button><button data-k="KeyV" id="t-wipe"><svg><use href="#i-wipe"/></svg></button><button data-k="KeyH" data-hold="1"><svg><use href="#i-horn"/></svg></button><button data-k="KeyR" id="t-gear"><b>D</b></button></div>
+    <div id="pedals"><div id="p-brk" class="ped" aria-label="Bremse"><i></i><span>Bremse</span></div><div id="p-gas" class="ped" aria-label="Gas"><i></i><span>Gas</span></div></div>
+  </div>
+  <section id="sale" hidden></section>
+  <section id="tut" hidden></section>
+</div>
+<div id="rot" hidden><p>Quer gehalten siehst du mehr von der Straße.</p><button id="rotx">Verstanden</button></div>
+
+<main id="menu" class="screen" hidden></main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

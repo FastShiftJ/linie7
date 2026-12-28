@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+tests/out/
+.dev.vars
+linie7.zip
