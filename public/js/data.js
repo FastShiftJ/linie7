@@ -55,7 +55,7 @@ export const LINES = [
     text: 'Einmal durch alles: Hafen, Altstadt, Land und Zentrum. Bei Nacht, Regen und engem Fahrplan.' },
 ];
 export const BUSES = {
-  klein: { name: 'Kolibri', kind: 'Kleinbus', price: 0, L: 7.6, W: 2.25, H: 2.85, wb: 4.4, fo: 1.35, floor: .5, vmax: 100, acc: 2.0, brake: 4.6, sway: .8, steer: .72, rake: .3, cap: 14, crowd: .6, mass: 6,
+  klein: { name: 'Kolibri', kind: 'Kleinbus', price: 0, L: 7.6, W: 2.25, H: 3, wb: 4.4, fo: 1.35, floor: .5, vmax: 100, acc: 2.0, brake: 4.6, sway: .8, steer: .72, rake: .3, cap: 14, crowd: .6, mass: 6,
     text: 'Kurz, wendig und gutmütig.' },
   stadt: { name: 'Kranich 12', kind: 'Stadtbus', price: 1200, L: 12, W: 2.55, H: 3.1, wb: 5.9, fo: 2.7, floor: .38, vmax: 85, acc: 1.55, brake: 4.2, sway: 1, steer: .8, rake: .1, cap: 34, crowd: 1, mass: 12,
     text: 'Der Klassiker. Schwenkt vorn und hinten spürbar aus.' },
