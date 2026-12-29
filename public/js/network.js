@@ -109,6 +109,8 @@ for (const id in STOPS) {
   const es = l.dir ? l.e.len - front : front, p = l.e.poly.at(es), sg = l.dir ? -1 : 1;
   Object.assign(st, { es, tx: p.tx * sg, tz: p.tz * sg, cx: p.x, cz: p.z }); st.rx = -st.tz; st.rz = st.tx;
 }
+// Glatteis: feste Stellen, die nur im Winter gefährlich sind. a, b = Weg auf der Straße in Fahrtrichtung
+{ const R = rng(41); for (const l of lanes) { if (l.len < 110 || R() < .4) continue; for (let k = 0; k < 6; k++) { const a = TRIM + 34 + R() * (l.e.len - 2 * TRIM - 90), b = a + 11 + R() * 7; if (l.e.bays.some(s => s.dir === l.dir && b > s.front - 80 && a < s.front + 30)) continue; l.ice = { a, b }; break; } } }
 const bayShape = (u, front) => smooth(front - 42, front - 25, u) * (1 - smooth(front + 4, front + 25, u));
 export const bayAt = (e, s, dir) => { let v = 0; for (const b of e.bays) if (b.dir === dir) v = Math.max(v, bayShape(dir ? e.len - s : s, b.front)); return v; };
 export const kerb = (e, s, dir) => HW + BAY * bayAt(e, s, dir);
@@ -169,15 +171,16 @@ export function laneRoute(a, b) {
   while (open.size) {
     let u, bd = 1e9; for (const l of open) if (dist.get(l) < bd) { bd = dist.get(l); u = l; }
     open.delete(u); if (u === b) break;
-    for (const c of u.next) { const d = bd + c.len + c.to.len; if (d < (dist.get(c.to) ?? 1e9)) { dist.set(c.to, d); prev.set(c.to, u); open.add(c.to); } }
+    for (const c of u.next) { if (c.to.e.closed) continue; const d = bd + c.len + c.to.len; if (d < (dist.get(c.to) ?? 1e9)) { dist.set(c.to, d); prev.set(c.to, u); open.add(c.to); } }
   }
   const out = [b]; let k = b; while (k !== a) { k = prev.get(k); if (!k) return null; out.unshift(k); } return out;
 }
 export const conn = (a, b) => a.next.find(c => c.to === b);
-// Fahrweg als Linienzug: schwenkt an den eigenen Haltestellen in die Bucht
-export function buildPath(startLane, stopList) {
+// Fahrweg als Linienzug: schwenkt an den eigenen Haltestellen in die Bucht.
+// wide = so viele Meter holt ein langer Bus vor Rechtskurven aus, damit das Heck nicht über den Bordstein läuft
+export function buildPath(startLane, stopList, wide = 0) {
   let ls = [startLane], cur = startLane;
-  for (const s of stopList) { const r = laneRoute(cur, s.lane); ls.push(...r.slice(1)); cur = s.lane; }
+  for (const s of stopList) { const r = laneRoute(cur, s.lane); if (!r) return null; ls.push(...r.slice(1)); cur = s.lane; }
   const pts = [], turns = [], marks = [], signals = []; let L = 0; const seen = new Set();
   const push = (x, z) => { if (pts.length) { const q = pts[pts.length - 1], d = Math.hypot(x - q[0], z - q[1]); if (d < .05) return; L += d; } pts.push([x, z]); };
   let si = 0;
@@ -187,15 +190,20 @@ export function buildPath(startLane, stopList) {
     for (let i = 0; i <= n; i++) {
       const u = TRIM + (l.e.len - 2 * TRIM) * i / n, p = l.e.poly.at(l.dir ? l.e.len - u : u), sg = l.dir ? -1 : 1;
       let off = LANE; for (const s of here) off = Math.max(off, LANE + (BAY + .6) * smooth(s.front - 40, s.front - 21, u) * (1 - smooth(s.front + 1, s.front + 19, u)));
+      if (l.narrow) off -= .42 * smooth(l.narrow.a - 16, l.narrow.a, u) * (1 - smooth(l.narrow.b, l.narrow.b + 16, u));
       push(p.x - p.tz * off * sg, p.z + p.tx * off * sg);
-      for (const s of here) if (!seen.has(s) && u >= s.front) { seen.add(s); marks.push({ stop: s, s: L - (u - s.front) }); }
+      for (const s of here) if (!seen.has(s) && u >= s.front) { seen.add(s); marks.push({ stop: s, i: pts.length - 1, o: s.front - u }); }
     }
     if (k < ls.length - 1) {
-      const c = conn(l, ls[k + 1]); const s0 = L; signals.push({ s: L, node: c.node, arm: armOf(c.node, l.e), c });
+      const c = conn(l, ls[k + 1]), i0 = pts.length - 1; signals.push({ i: i0, node: c.node, arm: armOf(c.node, l.e), c });
       for (let i = 0; i <= c.poly.n; i++) push(c.poly.x[i], c.poly.z[i]);
-      if (c.turn !== 's') turns.push({ s: s0, end: L, dir: c.turn });
+      if (c.turn !== 's') turns.push({ i: i0, j: pts.length - 1, dir: c.turn });
     }
   });
+  let cum = [0]; const measure = () => { for (let i = 1; i < pts.length; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); }; measure();
+  if (wide > 0) { const mv = new Float32Array(pts.length); for (const t of turns) if (t.dir === 'r') { const a = cum[t.i], b = cum[t.j], m = b - a; for (let i = 0; i < pts.length; i++) if (cum[i] > a - 15 && cum[i] < b + 13) mv[i] = Math.max(mv[i], wide * smooth(a - 15, a + m * .3, cum[i]) * (1 - smooth(b - m * .3, b + 13, cum[i]))); }
+    const o = pts.map((p, i) => { if (!mv[i]) return p; const q = pts[Math.max(0, i - 1)], r = pts[Math.min(pts.length - 1, i + 1)], tx = r[0] - q[0], tz = r[1] - q[1], l = Math.hypot(tx, tz) || 1; return [p[0] + tz / l * mv[i], p[1] - tx / l * mv[i]]; }); o.forEach((p, i) => pts[i] = p); measure(); }
+  for (const t of turns) { t.s = cum[t.i]; t.end = cum[t.j]; } for (const m of marks) m.s = cum[m.i] + m.o; for (const s of signals) s.s = cum[s.i];
   const poly = new Poly(pts, 1);
   return { lanes: ls, poly, len: poly.len, turns, marks, signals };
 }

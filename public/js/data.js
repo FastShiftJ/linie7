@@ -1,4 +1,4 @@
-// Alle festen Spieldaten: Stadtplan, Linien, Busse, Lackierungen, Texte.
+// Alle festen Spieldaten: Stadtplan, Linien, Sonderfahrten, Busse, Lackierungen, Texte.
 
 // Knoten des Straßennetzes: [x, z, Ampel]. x = Osten, z = Süden, Meter.
 export const NODES = {
@@ -40,6 +40,7 @@ export const STOPS = {
   faehre: ['Fähranleger', 'H1', 'H2', .55], theater: ['Theater', 'C7', 'C4', .58], dom: ['Domgasse', 'C4', 'A4', .55],
   markt2: ['Marktplatz', 'A4', 'A2', .58], linde: ['Lindenallee', 'W2', 'W3', .55], garten: ['Kleingärten', 'W4', 'L3', .4],
   wald2: ['Waldrand', 'L3', 'L2', .5], turm2: ['Kranichturm', 'C6', 'C5', .58], bahnhof: ['Hauptbahnhof', 'C5', 'C2', .58],
+  wiesen: ['Wiesengrund', 'W6', 'W3', .5], schule: ['Kranichschule', 'W4', 'C3', .5], arena: ['Kranich-Arena', 'L2', 'L6', .36],
 };
 export const LINES = [
   { id: 1, no: '1', name: 'Gartenlinie', color: '#2f9e5b', diff: 1, stops: ['birken', 'rosen', 'park', 'turm', 'kontor'], hour: 9.2, rain: 0, traffic: .55, pace: .5, base: 120, unlock: 0,
@@ -77,6 +78,7 @@ export const UPGRADES = {
   bremse: { name: 'Bremsen', text: 'Kürzerer Bremsweg, auch im Regen.', prices: [300, 700, 1400] },
   feder: { name: 'Luftfederung', text: 'Fahrgäste verzeihen mehr Ruckeln.', prices: [350, 800, 1500] },
   karte: { name: 'Kartenleser', text: 'Mehr Fahrgäste haben schon ein Ticket.', prices: [200, 500, 1000] },
+  reifen: { name: 'Winterreifen', text: 'Mehr Halt auf Schnee und Eis.', prices: [250, 600, 1200] },
   sitz: { name: 'Polstersitze', text: 'Bessere Laune und mehr Trinkgeld.', prices: [250, 600, 1200] },
 };
 export const TICKETS = [
@@ -107,4 +109,44 @@ export const TALK = {
   changebad: ['Moment, da stimmt was mit dem Wechselgeld nicht.', 'Rechnen war nicht Ihr Lieblingsfach, oder?'],
   doors: ['Sauna oder Kühlschrank? Die Tür ist noch offen.'],
   ped: ['Hey! Zebrastreifen sind keine Deko!'],
+  works: ['Umleitung? Ich wohne hier seit 40 Jahren und kenne diese Straße nicht.', 'Die Baustelle war schon da, als ich eingeschult wurde.', 'Drei Leute schauen, einer gräbt. Alles in Ordnung also.', 'Ah, die lange Strecke. Zum gleichen Preis!'],
+  narrow: ['Bauch einziehen, alle zusammen!', 'Da passt kein Blatt Papier mehr dazwischen.', 'Ich atme erst wieder, wenn wir durch sind.'],
+  cone: ['Kegeln ist donnerstags!', 'Der Hut stand Ihnen im Weg, ja?', 'Alle Neune! Fast.'],
+  snow: ['Schnee! Ich will sofort ein Holzpferd, äh, einen Schlitten.', 'Hier drin ist es wärmer als bei mir zu Hause.', 'Ich habe drei Paar Socken an. Fragen Sie nicht.', 'Schön langsam. Mein Gips ist erst seit gestern ab.'],
+  ice: ['Huiii! Holiday on Ice, und das zum Busfahrpreis.', 'Ich habe kurz mein Leben gesehen. Es war sehr glatt.', 'Rutschen wir oder fahren wir?', 'Eislaufen hatte ich eigentlich abgemeldet.'],
 };
+// Sonderfahrten: gleiche Regeln wie Linien, aber mit eigenen Fahrgästen und einer eigenen Aufgabe.
+export const SPECIALS = [
+  { id: 'schule', no: 'S', sp: 'kids', name: 'Schulbus', color: '#d98a00', diff: 2, stops: ['birken', 'rosen', 'wiesen', 'schule'], hour: 7.1, rain: 0, traffic: .6, pace: .5, base: 220, unlock: 3,
+    text: 'Die 4b muss zur Schule. An jeder Haltestelle kommt jemand zu spät angerannt.', tip: 'Warte auf die Nachzügler, bevor du die Türen schließt.',
+    names: ['Emil', 'Lotte', 'Can', 'Frieda', 'Oskar', 'Leyla', 'Matteo', 'Ida', 'Henry', 'Nora', 'Piet', 'Amira'],
+    late: ['Halt! Warte auf mich!', 'Nicht losfahren! Mein Schuh ist auf!', 'Ich hab verschlafen! Warte!', 'Mein Turnbeutel war noch im Kühlschrank!'],
+    talk: {
+      brake: ['Nochmal! Nochmal!', 'Mein Pausenbrot klebt am Fenster.', 'Herr Busfahrer, Can ist umgefallen. Schon wieder.', 'Das war besser als Sportunterricht!'],
+      accel: ['Rakete! Rakete! Rakete!', 'Mein Ranzen ist jetzt ganz hinten.'], curve: ['Wiiiii!', 'Ich habe Brause getrunken. Nur dass du es weißt.', 'Alle auf Ida drauf!'],
+      speed: ['Mein Papa fährt noch schneller. Aber der darf auch nicht mehr.', 'Fahren wir jetzt ins Weltall?'], curb: ['Der Bus hat gehopst!', 'Bodenwelle! Zehn Punkte!'], crash: ['Das erzähle ich in der großen Pause!', 'Fällt jetzt Mathe aus?'],
+      red: ['Rot heißt stehen! Das lernt man im Kindergarten.', 'Meine Lehrerin hat das gesehen!'], late: ['Super, die erste Stunde ist Mathe!', 'Fahr ruhig noch langsamer.'], missed: ['Muss ich jetzt nicht in die Schule? JA!', 'Hey, da wohnt mein Freund!'],
+      good: ['Was macht ein Bus im Wald? Er parkt.', 'Bist du ein echter Busfahrer oder tust du nur so?', 'Wie viele Knöpfe hast du da vorne?', 'Darf ich auch mal hupen?', 'Sind wir schon da? Sind wir schon da?'],
+      stopgood: ['Wow, genau auf der Linie!', 'Dafür gibt es ein Fleißbienchen.'], stopbad: ['Du musst noch üben.', 'Das gibt eine Drei minus.'], horn: ['TRÖÖÖT! Nochmal!', 'Nochmal hupen! Bitte bitte bitte!'], works: ['Ein BAGGER! Alle nach links!', 'Wenn ich groß bin, werde ich Bagger.'],
+    } },
+  { id: 'arena', no: 'F', sp: 'fans', name: 'Fanbus zum Derby', color: '#c22f3a', diff: 3, stops: ['kontor', 'theater', 'ost', 'arena'], hour: 17.4, rain: 0, traffic: .95, pace: .55, base: 330, unlock: 8,
+    text: 'Anpfiff in der Kranich-Arena. Die Fans singen, hüpfen und wollen, dass du mithupst.', tip: 'Wenn der Fanblock singt: kurz hupen. Das hebt die Laune.',
+    names: ['Kalle', 'Block-B-Birgit', 'Trommel-Toni', 'Schal-Ali', 'Uwe mit der Fahne', 'Die Zwillinge', 'Käpt’n Kurve', 'Sabine Südkurve', 'Rudi', 'Bratwurst-Bernd'],
+    chant: ['Kranichhafen, olé, olé!', 'Wer nicht hüpft, der ist kein Kranich!', 'Hier fährt der Bus, der Bus, der Bus!', 'Auswärts mit der Linie sieben!'],
+    talk: {
+      brake: ['SCHIRI! Das war Foul!', 'Meine Bratwurst! Mann über Bord!', 'Gelbe Karte für die Bremse!'], accel: ['Konter! Konter! Lauf!', 'So muss unser Stürmer starten!'], curve: ['Die ganze Kurve kippt um!', 'La Ola! Unfreiwillig!'],
+      speed: ['Abseits! Eindeutig zu weit vorne!', 'Der Anpfiff ist erst in einer Stunde!'], curb: ['Pfosten!', 'Der Ball war im Aus!'], crash: ['Rote Karte!', 'Das schaut sich der Videoschiri an.'], red: ['ROT! Runter vom Platz!', 'Selbst unser Trainer sieht das ein.'],
+      late: ['Wenn wir den Anpfiff verpassen, singst du die Hymne!', 'Verlängerung hatten wir nicht gebucht.'], good: ['Der Fahrer gehört in die Startelf!', 'Vier zu null. Ich spüre das im Knie.', 'Mein Glücksschal wurde seit 1998 nicht gewaschen.', 'Ich habe Karten für Block B. B wie Bus!'],
+      stopgood: ['TOOOR! Genau ins Eck!', 'Den hat er versenkt!'], stopbad: ['Knapp vorbei ist auch daneben.', 'Elfmeter verschossen.'], missed: ['Auswechslung! Sofort!', 'Du bist am Tor vorbeigelaufen!'], horn: ['Lauter! Die Gäste hören dich noch nicht!'],
+    } },
+  { id: 'nacht', no: 'N', sp: 'night', name: 'Nachtbus', color: '#5b4bb0', diff: 4, stops: ['fisch', 'leucht', 'speicher', 'markt2', 'linde'], hour: 1.4, rain: 0, mist: .75, traffic: .35, pace: .52, base: 390, unlock: 12,
+    text: 'Nebel, müde Nachteulen und wenig Licht. Wer schläft, verpasst seine Haltestelle.', tip: 'Fahr besonders sanft. Schläft jemand an seiner Haltestelle, hupst du kurz.',
+    names: ['DJ Pudding', 'Bäcker Enno', 'Schwester Nele', 'Der müde Mirko', 'Glitzer-Gabi', 'Professor Schnarch', 'Kellnerin Jule', 'Vampir Volker', 'Das Brautpaar', 'Nachtwächter Ole'],
+    talk: {
+      brake: ['Hä? Was? Sind wir da?', 'Mein Traum hatte gerade so ein schönes Ende.', 'Mein Döner fliegt. Ich rette ihn!'], accel: ['Mein Kopf ist noch am Fischmarkt.', 'Bitte nicht wecken und nicht starten.'], curve: ['Dreht sich der Bus oder ich?', 'Das kann ich auch ohne Bus.'],
+      speed: ['Psst, langsamer. Der Mond kommt nicht mit.', 'Wir haben Zeit. Es ist halb zwei!'], curb: ['War das ein Igel?', 'Ich bin aus dem Bett gefallen. Ich habe keins dabei.'], crash: ['Fünf Minuten noch, Mama.', 'Guten Morgen allerseits.'], red: ['Die Ampel leuchtet so schön rot.', 'Nachts sind alle Ampeln grau, oder was?'],
+      late: ['Meine Schicht beginnt um zwei. Theoretisch.', 'Um die Zeit ist sowieso alles zu spät.'], good: ['Zzz … Zitronenkuchen … zzz …', 'Du fährst wie ein Schlaflied.', 'Nachts hört man die Kraniche träumen.', 'Ich backe gleich eure Brötchen. Gern geschehen.', 'Das war die beste Party. Glaube ich.'],
+      stopgood: ['Genau vor meiner Tür. Oder ist das deine Tür?', 'Du triffst besser als ich beim Dosenwerfen.'], stopbad: ['Den Rest krieche ich.', 'Ich laufe ja gern. Aber nicht um diese Uhrzeit.'], missed: ['Zzz … war ich schon dran?', 'Dann schlafe ich eben im Bus.'], horn: ['WER? WAS? WO?', 'Aus! Wecker aus!', 'Hier schlafen Leute!'], dark: ['Ohne Licht siehst du die Gespenster nicht.'],
+    } },
+];
+export const SPRICH = { woke: ['Hä? Oh! Das ist ja meine Haltestelle. Danke!', 'Ich habe gar nicht geschlafen. Nur sehr gründlich geblinzelt.', 'Danke fürs Wecken. Bis morgen Nacht!'], thanks: ['Puh, danke! Du bist der Beste!', 'Geschafft! Ich bin gerannt wie ein Gepard!', 'Danke! Sag meiner Lehrerin nichts.'] };

@@ -97,27 +97,33 @@ export function makeTextureArray(size, aniso) {
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
 }
 // Gemeinsame Uniforms für Tageszeit und Nässe
-export const env = { uNight: { value: 0 }, uWet: { value: 0 }, uSky: { value: new THREE.Color('#9cc4e4') }, uTime: { value: 0 }, uLit: { value: .5 } };
+export const env = { uNight: { value: 0 }, uWet: { value: 0 }, uSky: { value: new THREE.Color('#9cc4e4') }, uTime: { value: 0 }, uLit: { value: .5 }, uSnow: { value: 0 } };
 export function worldMaterial(tex, opts = {}) {
   const mat = new THREE.MeshLambertMaterial(opts);
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, env, { uTex: { value: tex } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec2 aUv; attribute vec4 aCol; attribute vec2 aLay; varying vec2 vT; varying vec3 vTint; flat varying vec2 vLay;`)
+      attribute vec2 aUv; attribute vec4 aCol; attribute vec2 aLay; varying vec2 vT; varying vec3 vTint; flat varying vec2 vLay; varying vec3 vNw; varying vec3 vPw;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vT=aUv; vTint=pow(aCol.rgb,vec3(2.2)); vLay=aLay;`);
+      vT=aUv; vTint=pow(aCol.rgb,vec3(2.2)); vLay=aLay; vNw=normal; vPw=(modelMatrix*vec4(position,1.)).xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray uTex; uniform float uNight,uWet,uLit; uniform vec3 uSky; varying vec2 vT; varying vec3 vTint; flat varying vec2 vLay;
+      precision highp sampler2DArray; uniform sampler2DArray uTex; uniform float uNight,uWet,uLit,uSnow; uniform vec3 uSky; varying vec3 vNw; varying vec3 vPw; varying vec2 vT; varying vec3 vTint; flat varying vec2 vLay;
       float hsh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
-      float gGlass=0.,gWet=0.;`)
+      float vns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hsh(i),hsh(i+vec2(1.,0.)),f.x),mix(hsh(i+vec2(0.,1.)),hsh(i+vec2(1.,1.)),f.x),f.y);}
+      float gGlass=0.,gWet=0.,gPud=0.;`)
       .replace('#include <map_fragment>', `vec4 tx=texture(uTex,vec3(vT,vLay.x));
       if(vLay.x>21.5&&vLay.x<22.5){ diffuseColor.rgb=vTint; totalEmissiveRadiance+=vTint*(.12+uNight*1.6); }
       else { gGlass=tx.a; diffuseColor.rgb=tx.rgb*mix(vTint,vec3(1.),gGlass);
         if(gGlass>.02&&uNight>.01){ vec2 cl=floor(vT*4.); float r=hsh(cl+vLay.y*17.3); float on=step(r,uLit); float r2=hsh(cl.yx+vLay.y*5.1);
           vec3 lc=mix(vec3(1.,.66,.3),vec3(1.,.86,.62),r2); if(r2>.93) lc=vec3(.45,.7,1.); vec2 fw=fract(vT*4.); float sh=.35+.65*smoothstep(1.,.1,abs(fw.x-.3-.4*r2)*1.6)*smoothstep(-.1,.7,fw.y); totalEmissiveRadiance+=lc*on*gGlass*uNight*(.22+.6*r2)*sh+tx.rgb*lc*on*gGlass*uNight*1.6; }
-        if(vLay.x>.5&&vLay.x<7.5){ gWet=uWet; diffuseColor.rgb*=1.-.42*uWet; } }`)
+        if(vLay.x>.5&&vLay.x<7.5){ gWet=uWet; diffuseColor.rgb*=1.-.42*uWet; if(uWet>.05&&vNw.y>.5){ gPud=smoothstep(.56,.7,vns(vPw.xz*.21)*.75+vns(vPw.xz*.9)*.25)*uWet; diffuseColor.rgb*=1.-.25*gPud; } }
+        // Schnee liegt auf allem, was nach oben zeigt; auf Straßen bleiben Fahrspuren frei
+        float up=smoothstep(.35,.75,vNw.y); if(uSnow>.01&&up>0.){ float n=vns(vPw.xz*.33)*.6+vns(vPw.xz*1.6)*.4, k=.93;
+          if(vLay.x>.5&&vLay.x<5.5){ k=.1+.5*smoothstep(.42,.72,n); if(vLay.x<1.5||(vLay.x>2.5&&vLay.x<3.5)||vLay.x>4.5){ float q=abs(abs(vT.x-.5)-.25), tr=smoothstep(.055,.02,abs(q-.105)); k=mix(.34+.6*smoothstep(.3,.6,n),.06+.12*n,tr); } }
+          else if(vLay.x>5.5&&vLay.x<6.5) k=.3+.65*smoothstep(.28,.6,n); else if(vLay.x<.5&&vPw.y<.06&&vPw.y>-.03) k=.1;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.85,.92),k*up*uSnow); gGlass*=1.-up*uSnow; } }`)
       .replace('#include <opaque_fragment>', `float fr=1.-abs(dot(normalize(vViewPosition),normal)); float f3=fr*fr*fr;
-      outgoingLight=mix(outgoingLight,uSky,gGlass*(.1+.6*f3)*(1.-.55*uNight)); outgoingLight=mix(outgoingLight,uSky*.85,gWet*f3*fr*.62);
+      outgoingLight=mix(outgoingLight,uSky,gGlass*(.1+.6*f3)*(1.-.55*uNight)); outgoingLight=mix(outgoingLight,uSky*.85,gWet*f3*fr*.62); outgoingLight=mix(outgoingLight,uSky,gPud*(.1+.62*f3));
       #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => 'welt'; return mat;

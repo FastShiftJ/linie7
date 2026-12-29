@@ -4,7 +4,9 @@ import { nodes, edges, kerb, cornerCurve, signal, greenLeft, clamp, TRIM, HW } f
 import { Geo } from './builder.js';
 
 const SHIRT = ['#d7443e', '#2f6fb0', '#e9b43a', '#3d8f6a', '#f0ede4', '#7d4f8f', '#e07b39', '#35424c', '#c98aa6', '#6fa8b8', '#f2d5b0'], PANTS = ['#2d3a4f', '#4a4a4c', '#6b5a48', '#23303a', '#8a8f94', '#40566b'], SKIN = ['#f2c9a5', '#e0a878', '#b87a4e', '#8a5636', '#5e3a26', '#f6d6bb'], HAIR = ['#2b1d16', '#5a3a22', '#a8743c', '#d9b56a', '#8f8f90', '#e8e6e0', '#7a2f1c'];
-const MAX = 260, M = new THREE.Matrix4(), C = new THREE.Color();
+const HATS = ['#d7443e', '#2f6fb0', '#e9b43a', '#f0ede4', '#3d8f6a', '#8a4fb0'];
+export const tint = h => { C.set(h); return [C.r, C.g, C.b]; };
+const MAX = 300, M = new THREE.Matrix4(), C = new THREE.Color();
 
 function figure() { // Teile: 0 Rumpf, 1/2 Oberschenkel, 3/4 Unterschenkel, 5/6 Arme; Farbe: 0 Haut, 1 Oberteil, 2 Hose, 3 Haar, 4 Schuhe
   const g = new Geo(), part = [], slot = [], put = (p, c, f) => { const a = g.p.length / 3; f(); for (let i = a; i < g.p.length / 3; i++) { part.push(p); slot.push(c); } };
@@ -28,11 +30,12 @@ export class People {
     const dm = new THREE.MeshDepthMaterial(); dm.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + POSE); };
     this.mesh = new THREE.InstancedMesh(g, mat, n); this.mesh.customDepthMaterial = dm; this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.mesh); this.n = 0; this.id = 0;
   }
-  look(r = Math.random) { const c = (a) => { C.set(a[r() * a.length | 0]); return [C.r, C.g, C.b]; }, kid = r() < .1; return { sh: c(SHIRT), pa: c(PANTS), sk: c(SKIN), ha: c(HAIR), h: kid ? .68 + r() * .1 : .92 + r() * .16, w: .92 + r() * .2, kid, ph: r() * 6 }; }
+  look(r = Math.random) { const c = (a) => { C.set(a[r() * a.length | 0]); return [C.r, C.g, C.b]; }, kid = r() < .1, q = c(HAIR), hat = this.winter && r() < .65; return { sh: c(SHIRT), pa: c(PANTS), sk: c(SKIN), ha: hat ? c(HATS) : q, h: kid ? .68 + r() * .1 : .92 + r() * .16, w: .92 + r() * .2, kid, ph: r() * 6 }; }
   begin() { this.n = 0; }
   // m = Zusatzmatrix (z. B. Bus), sonst Weltkoordinaten
-  draw(l, x, y, z, ry, walk = 0, sit = 0, wave = 0, parent = null) {
-    if (this.n >= MAX) return; const i = this.n++, c = Math.cos(ry), s = Math.sin(ry), h = l.h, w = l.h * l.w; M.set(c * w, 0, s * w, x, 0, h, 0, y - sit * .42 * h, -s * w, 0, c * w, z, 0, 0, 0, 1); if (parent) M.premultiply(parent); M.toArray(this.mesh.instanceMatrix.array, i * 16);
+  // lx, lz = Neigung (Fliehkraft, Bremsen) in Koordinaten des Elternteils
+  draw(l, x, y, z, ry, walk = 0, sit = 0, wave = 0, parent = null, lx = 0, lz = 0) {
+    if (this.n >= MAX) return; const i = this.n++, c = Math.cos(ry), s = Math.sin(ry), h = l.h, w = l.h * l.w; M.set(c * w, lx * h, s * w, x, 0, h, 0, y - sit * .42 * h, -s * w, lz * h, c * w, z, 0, 0, 0, 1); if (parent) M.premultiply(parent); M.toArray(this.mesh.instanceMatrix.array, i * 16);
     const A = this.a; A.iAnim.setXYZW(i, l.ph, walk, sit, wave); A.iSh.setXYZ(i, ...l.sh); A.iPa.setXYZ(i, ...l.pa); A.iSk.setXYZ(i, ...l.sk); A.iHa.setXYZ(i, ...l.ha);
   }
   end() { this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; for (const k in this.a) this.a[k].needsUpdate = true; }

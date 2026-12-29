@@ -1,6 +1,6 @@
 // KI-Verkehr: Autos folgen Fahrspuren, halten Abstand, beachten Ampeln, Vorfahrt, Fußgänger und den Bus.
 import * as THREE from '../vendor/three.module.min.js';
-import { lanes, signal, clamp } from './network.js';
+import { lanes, signal, clamp, TRIM } from './network.js';
 import { Geo } from './builder.js';
 import { env } from './textures.js';
 import { glowMaterial, sat } from './world.js';
@@ -32,10 +32,10 @@ export class Traffic {
   constructor(scene, count) {
     this.cars = []; this.count = count; this.t = 0;
     const mat = this.mat = new THREE.MeshLambertMaterial(); mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uNight: env.uNight, uSky: env.uSky, uTime: env.uTime }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aS; attribute vec3 iC; attribute vec3 iL; varying vec3 vK; varying vec3 vE; varying float vG; uniform float uNight,uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      Object.assign(s.uniforms, { uNight: env.uNight, uSky: env.uSky, uTime: env.uTime, uSnow: env.uSnow }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aS; attribute vec3 iC; attribute vec3 iL; varying vec3 vK; varying vec3 vE; varying float vG; uniform float uNight,uTime,uSnow;').replace('#include <begin_vertex>', `#include <begin_vertex>
         float bl=step(.5,fract(uTime*1.4)); vE=vec3(0.); vG=0.; vK=iC;
         if(aS>.5&&aS<1.5){vK=vec3(.03,.045,.06);vG=1.;} else if(aS>1.5&&aS<2.5) vK=vec3(.02); else if(aS>2.5&&aS<3.5) vK=vec3(.5); else if(aS>3.5&&aS<4.5){vK=vec3(.8);vE=vec3(1.,.93,.78)*(.15+uNight*2.2);} else if(aS>4.5&&aS<5.5){vK=vec3(.4,.02,.02);vE=vec3(1.,.04,.02)*(uNight*.5+iL.x*1.6);} else if(aS>5.5&&aS<6.5){vK=vec3(.7,.3,.03);vE=vec3(1.,.45,.02)*bl*iL.y*1.8;} else if(aS>6.5&&aS<7.5){vK=vec3(.7,.3,.03);vE=vec3(1.,.45,.02)*bl*iL.z*1.8;} else if(aS>7.5) vK=vec3(.82,.81,.77);
-        if(aS<.5) vG=.25;`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vK,vE; varying float vG; uniform vec3 uSky;').replace('#include <color_fragment>', 'diffuseColor.rgb=vK; totalEmissiveRadiance+=vE;').replace('#include <opaque_fragment>', 'float fr=1.-abs(dot(normalize(vViewPosition),normal)); outgoingLight=mix(outgoingLight,uSky,vG*(.12+.75*fr*fr*fr));\n#include <opaque_fragment>');
+        if(aS<.5) vG=.25; if(normal.y>.6&&(aS<.5||aS>7.5)){ vK=mix(vK,vec3(.8,.85,.92),uSnow*.85); vG*=1.-uSnow; }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vK,vE; varying float vG; uniform vec3 uSky;').replace('#include <color_fragment>', 'diffuseColor.rgb=vK; totalEmissiveRadiance+=vE;').replace('#include <opaque_fragment>', 'float fr=1.-abs(dot(normalize(vViewPosition),normal)); outgoingLight=mix(outgoingLight,uSky,vG*(.12+.75*fr*fr*fr));\n#include <opaque_fragment>');
     };
     this.mesh = TYPES.map(t => { const g = carGeo(t); g.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(MAXT * 3), 3)); g.setAttribute('iL', new THREE.InstancedBufferAttribute(new Float32Array(MAXT * 3), 3)); const m = new THREE.InstancedMesh(g, mat, MAXT); m.frustumCulled = false; m.castShadow = true; m.count = 0; scene.add(m); return m; });
     const q = new THREE.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2); this.glowMat = glowMaterial('#fff0cf'); this.glow = new THREE.InstancedMesh(q, this.glowMat, 128); this.glow.frustumCulled = false; this.glow.renderOrder = 3; scene.add(this.glow);
@@ -45,10 +45,12 @@ export class Traffic {
   drop(c) { const a = c.seg.cars, i = a.indexOf(c); if (i >= 0) a.splice(i, 1); if (c.grant) { c.grant.occ--; c.grant = null; } }
   spawn(f, start) {
     for (let k = 0; k < 6; k++) {
-      const l = lanes[Math.random() * lanes.length | 0], s = 8 + Math.random() * (l.len - 30); if (s < 5) continue; l.poly.at(s, O); const d = Math.hypot(O.x - f.x, O.z - f.z); if (d > 250 || d < (start ? 32 : 150)) continue; if (l.cars.some(c => Math.abs(c.s - s) < 13)) continue;
-      let r = Math.random(), ty = 0; while (r > TYPES[ty].p) r -= TYPES[ty++].p; const t = TYPES[ty], c = { t, ty, col: new THREE.Color(COL[Math.random() * COL.length | 0]), seg: l, s, v: l.limit / 3.6 * .6, lane: l, nx: l.next[Math.random() * l.next.length | 0], grant: null, x: O.x, z: O.z, ry: Math.atan2(O.tx, O.tz), ox: 0, oz: 0, stun: 0, idle: 0, br: 0, f: .86 + Math.random() * .16, hl: t.L / 2 }; l.cars.push(c); l.cars.sort((a, b) => a.s - b.s); this.cars.push(c); return;
+      const l = lanes[Math.random() * lanes.length | 0]; if (l.e.closed) continue; const s = 8 + Math.random() * (l.len - 30); if (s < 5) continue; l.poly.at(s, O); const d = Math.hypot(O.x - f.x, O.z - f.z); if (d > 250 || d < (start ? 32 : 150)) continue; if (l.cars.some(c => Math.abs(c.s - s) < 13)) continue;
+      let r = Math.random(), ty = 0; while (r > TYPES[ty].p) r -= TYPES[ty++].p; const t = TYPES[ty], c = { t, ty, col: new THREE.Color(COL[Math.random() * COL.length | 0]), seg: l, s, v: l.limit / 3.6 * .6, lane: l, nx: this.choose(l), grant: null, x: O.x, z: O.z, ry: Math.atan2(O.tx, O.tz), ox: 0, oz: 0, stun: 0, idle: 0, br: 0, f: .86 + Math.random() * .16, hl: t.L / 2 }; l.cars.push(c); l.cars.sort((a, b) => a.s - b.s); this.cars.push(c); return;
     }
   }
+  // Nächste Abbiegung: gesperrte Straßen meiden, Landstraßen seltener nehmen
+  choose(l) { let o = l.next.filter(x => !x.to.e.closed); if (!o.length) o = l.next; const m = o.filter(x => x.to.e.kind !== 'l' || Math.random() < .5); if (m.length) o = m; return o[Math.random() * o.length | 0]; }
   // Punkt auf dem Weg des Autos, d Meter voraus
   ahead(c, d, o) { let s = c.s + d, g = c.seg; if (s > g.len) { s -= g.len; g = c.seg === c.lane ? c.nx : c.seg.to; if (s > g.len && g.to && g.conf) { s -= g.len; g = g.to; } } return g.poly.at(s, o); }
   mayEnter(c, bus, t) {
@@ -63,15 +65,15 @@ export class Traffic {
     return true;
   }
   update(dt, t, focus, bus, peds, yieldTo) {
-    const want = Math.min(this.count, 60), cars = this.cars; if (cars.length < want) this.spawn(focus, false); let hit = null;
+    const slow = 1 - .22 * env.uSnow.value, want = Math.min(this.count, 60), cars = this.cars; if (cars.length < want) this.spawn(focus, false); let hit = null;
     for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i], d = Math.hypot(c.x - focus.x, c.z - focus.z); if (d > 275 || (c.idle > 40 && d > 45) || (c.hit && c.idle > 5) || (c.idle > 9 && c.seg !== c.lane)) { this.drop(c); cars.splice(i, 1); } else c.d = d; }
     for (const c of cars) {
-      const onLane = c.seg === c.lane; let lim = Math.min(c.lane.limit, onLane ? 999 : c.seg.limit) / 3.6 * c.f, gap = 90, lv = lim; const list = c.seg.cars, k = list.indexOf(c), ld = list[k + 1];
+      const onLane = c.seg === c.lane; let lim = Math.min(c.lane.limit, onLane ? 999 : c.seg.limit) / 3.6 * c.f * slow, gap = 90, lv = lim; const list = c.seg.cars, k = list.indexOf(c), ld = list[k + 1];
       if (ld) { gap = ld.s - ld.hl - c.s - c.hl; lv = ld.v; } else { const g2 = onLane ? c.nx : c.seg.to, l2 = g2.cars[0]; if (l2) { gap = c.seg.len - c.s + l2.s - l2.hl - c.hl; lv = l2.v; } else if (onLane) { const l3 = c.nx.to.cars[0]; if (l3) { gap = c.seg.len - c.s + c.nx.len + l3.s - l3.hl - c.hl; lv = l3.v; } } }
       if (onLane) {
         const rest = c.lane.len - 6.4 - c.hl - c.s; if (!c.grant && rest < 12 + c.v * 1.6 && this.mayEnter(c, bus, t)) { c.grant = c.nx; c.nx.occ++; }
         if (!c.grant && rest > -1.5) { if (rest < gap) { gap = Math.max(.1, rest + 1.6); lv = 0; } } else if (c.grant && c.grant.node.signal && rest > c.v * c.v / 6 + 2 && signal(c.grant.node, c.grant.node.arms.find(a => a.e === c.lane.e).group, t) !== 2) { c.grant.occ--; c.grant = null; }
-        const tl = c.lane.len - c.s; if (c.nx.turn !== 's' && tl < 32) lim = Math.min(lim, 6.2 + tl * .28);
+        const N = c.lane.narrow; if (N && c.s + TRIM > N.a - 22 && c.s + TRIM < N.b + 4) lim = Math.min(lim, 7.6); const tl = c.lane.len - c.s; if (c.nx.turn !== 's' && tl < 32) lim = Math.min(lim, 6.2 + tl * .28);
         if (yieldTo && yieldTo.lane === c.lane && c.s < yieldTo.s - 5) { const g = yieldTo.s - c.s - c.hl; if (g < gap && g < 45 && g > c.v * c.v / 7) { gap = Math.max(.1, g); lv = 0; } }
       }
       if (c.d < 75) { const cross = Math.sin(c.ry) * bus.fx + Math.cos(c.ry) * bus.fz < .5, far = Math.min(34, 7 + c.v * c.v / 5 + c.v); for (let q = c.hl; q < far && q < gap + c.hl; q += 1.5) { this.ahead(c, q, O2); if (bus.hitPoint(O2.x, O2.z, c.idle > 3 && !onLane ? .5 : .95) || (cross && bus.willHit(O2.x, O2.z))) { gap = Math.min(gap, q - c.hl - .6); lv = Math.max(0, bus.v * (O2.tx * bus.fx + O2.tz * bus.fz)); break; } } }
@@ -80,7 +82,7 @@ export class Traffic {
       c.br += ((a < -.7 || c.v < .3 ? 1 : 0) - c.br) * Math.min(1, dt * 10); c.v = Math.max(0, c.v + a * dt); if (gap < .4) c.v = Math.min(c.v, .1 * gap); c.s += c.v * dt; c.idle = c.v < .15 ? c.idle + dt : 0;
       if (c.s > c.seg.len) {
         c.s -= c.seg.len; const from = c.seg; from.cars.splice(from.cars.indexOf(c), 1);
-        if (onLane) { if (!c.grant) { c.grant = c.nx; c.nx.occ++; } c.seg = c.nx; } else { c.grant && c.grant.occ--; c.grant = null; c.lane = c.seg = from.to; let o = c.lane.next; const m = o.filter(x => { const e = x.to.e; return e.kind !== 'l' || Math.random() < .5; }); if (m.length) o = m; c.nx = o[Math.random() * o.length | 0]; }
+        if (onLane) { if (!c.grant) { c.grant = c.nx; c.nx.occ++; } c.seg = c.nx; } else { c.grant && c.grant.occ--; c.grant = null; c.lane = c.seg = from.to; c.nx = this.choose(c.lane); }
         c.seg.cars.push(c); c.seg.cars.sort((a, b) => a.s - b.s);
       }
       c.seg.poly.at(c.s, O); { const op = O.tx * bus.fx + O.tz * bus.fz, want = c.d < 34 && op < -.6 ? .6 : 0; c.sh = (c.sh || 0) + (want - (c.sh || 0)) * Math.min(1, dt * 1.8); O.x -= O.tz * c.sh; O.z += O.tx * c.sh; } let w = Math.atan2(O.tx, O.tz) - c.ry; c.ry += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 12);
