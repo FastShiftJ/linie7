@@ -66,12 +66,13 @@ export class Traffic {
   }
   update(dt, t, focus, bus, peds, yieldTo) {
     const slow = 1 - .22 * env.uSnow.value, want = Math.min(this.count, 60), cars = this.cars; if (cars.length < want) this.spawn(focus, false); let hit = null;
-    for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i], d = Math.hypot(c.x - focus.x, c.z - focus.z); if (d > 275 || (c.idle > 40 && d > 45) || (c.hit && c.idle > 5) || (c.idle > 9 && c.seg !== c.lane)) { this.drop(c); cars.splice(i, 1); } else c.d = d; }
+    for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i], d = Math.hypot(c.x - focus.x, c.z - focus.z); if (d > 275 || (c.idle > 40 && d > 45) || (c.hit && c.idle > 5) || c.jam > 9) { this.drop(c); cars.splice(i, 1); } else c.d = d; }
     for (const c of cars) {
       const onLane = c.seg === c.lane; let lim = Math.min(c.lane.limit, onLane ? 999 : c.seg.limit) / 3.6 * c.f * slow, gap = 90, lv = lim; const list = c.seg.cars, k = list.indexOf(c), ld = list[k + 1];
       if (ld) { gap = ld.s - ld.hl - c.s - c.hl; lv = ld.v; } else { const g2 = onLane ? c.nx : c.seg.to, l2 = g2.cars[0]; if (l2) { gap = c.seg.len - c.s + l2.s - l2.hl - c.hl; lv = l2.v; } else if (onLane) { const l3 = c.nx.to.cars[0]; if (l3) { gap = c.seg.len - c.s + c.nx.len + l3.s - l3.hl - c.hl; lv = l3.v; } } }
       if (onLane) {
-        const rest = c.lane.len - 6.4 - c.hl - c.s; if (!c.grant && rest < 12 + c.v * 1.6 && this.mayEnter(c, bus, t)) { c.grant = c.nx; c.nx.occ++; }
+        const wide = bus.into === c.lane, stop = c.lane.len - 6.4 - c.hl - c.s, rest = wide && stop > 5 + c.v * c.v / 5 ? stop - 5 : stop; // biegt der Bus hier ein, bleibt Platz zum Ausschwenken
+        if (!c.grant && rest < 12 + c.v * 1.6 && this.mayEnter(c, bus, t)) { c.grant = c.nx; c.nx.occ++; }
         if (!c.grant && rest > -1.5) { if (rest < gap) { gap = Math.max(.1, rest + 1.6); lv = 0; } } else if (c.grant && c.grant.node.signal && rest > c.v * c.v / 6 + 2 && signal(c.grant.node, c.grant.node.arms.find(a => a.e === c.lane.e).group, t) !== 2) { c.grant.occ--; c.grant = null; }
         const N = c.lane.narrow; if (N && c.s + TRIM > N.a - 22 && c.s + TRIM < N.b + 4) lim = Math.min(lim, 7.6); const tl = c.lane.len - c.s; if (c.nx.turn !== 's' && tl < 32) lim = Math.min(lim, 6.2 + tl * .28);
         if (yieldTo && yieldTo.lane === c.lane && c.s < yieldTo.s - 5) { const g = yieldTo.s - c.s - c.hl; if (g < gap && g < 45 && g > c.v * c.v / 7) { gap = Math.max(.1, g); lv = 0; } }
@@ -79,13 +80,13 @@ export class Traffic {
       if (c.d < 75) { const cross = Math.sin(c.ry) * bus.fx + Math.cos(c.ry) * bus.fz < .5, far = Math.min(34, 7 + c.v * c.v / 5 + c.v); for (let q = c.hl; q < far && q < gap + c.hl; q += 1.5) { this.ahead(c, q, O2); if (bus.hitPoint(O2.x, O2.z, c.idle > 3 && !onLane ? .5 : .95) || (cross && bus.willHit(O2.x, O2.z))) { gap = Math.min(gap, q - c.hl - .6); lv = Math.max(0, bus.v * (O2.tx * bus.fx + O2.tz * bus.fz)); break; } } }
       for (const p of peds) { if (Math.abs(p.x - c.x) > 26 || Math.abs(p.z - c.z) > 26) continue; for (let q = c.hl; q < 9 + c.v * 1.4 && q < gap + c.hl; q += 1.4) { this.ahead(c, q, O2); if (Math.hypot(O2.x - p.x, O2.z - p.z) < 2) { gap = Math.min(gap, q - c.hl - 1.5); lv = 0; break; } } }
       gap = Math.max(.05, gap); const ss = 1.9 + Math.max(0, c.v * 1.15 + c.v * (c.v - lv) / 4.6); let a = 2.1 * (1 - Math.pow(c.v / Math.max(.5, lim), 4) - (ss / gap) ** 2); a = clamp(a, -7.5, 2.1); if (c.stun > 0) { c.stun -= dt; a = -6; }
-      c.br += ((a < -.7 || c.v < .3 ? 1 : 0) - c.br) * Math.min(1, dt * 10); c.v = Math.max(0, c.v + a * dt); if (gap < .4) c.v = Math.min(c.v, .1 * gap); c.s += c.v * dt; c.idle = c.v < .15 ? c.idle + dt : 0;
+      c.br += ((a < -.7 || c.v < .3 ? 1 : 0) - c.br) * Math.min(1, dt * 10); c.v = Math.max(0, c.v + a * dt); if (gap < .4) c.v = Math.min(c.v, .1 * gap); c.s += c.v * dt; c.idle = c.v < .15 ? c.idle + dt : 0; c.jam = c.seg !== c.lane && c.v < .7 ? (c.jam || 0) + dt : 0;
       if (c.s > c.seg.len) {
         c.s -= c.seg.len; const from = c.seg; from.cars.splice(from.cars.indexOf(c), 1);
         if (onLane) { if (!c.grant) { c.grant = c.nx; c.nx.occ++; } c.seg = c.nx; } else { c.grant && c.grant.occ--; c.grant = null; c.lane = c.seg = from.to; c.nx = this.choose(c.lane); }
         c.seg.cars.push(c); c.seg.cars.sort((a, b) => a.s - b.s);
       }
-      c.seg.poly.at(c.s, O); { const op = O.tx * bus.fx + O.tz * bus.fz, want = c.d < 34 && op < -.6 ? .6 : 0; c.sh = (c.sh || 0) + (want - (c.sh || 0)) * Math.min(1, dt * 1.8); O.x -= O.tz * c.sh; O.z += O.tx * c.sh; } let w = Math.atan2(O.tx, O.tz) - c.ry; c.ry += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 12);
+      c.seg.poly.at(c.s, O); { const op = O.tx * bus.fx + O.tz * bus.fz, want = bus.into === c.lane && c.d < 60 ? .8 : c.d < 34 && op < -.6 ? .6 : 0; c.sh = (c.sh || 0) + (want - (c.sh || 0)) * Math.min(1, dt * 1.8); O.x -= O.tz * c.sh; O.z += O.tx * c.sh; } let w = Math.atan2(O.tx, O.tz) - c.ry; c.ry += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 12);
       if (c.d < 26) { const box = { x: O.x + c.ox, z: O.z + c.oz, hw: c.t.W / 2, hd: c.hl, c: Math.cos(c.ry), s: Math.sin(c.ry) }; for (const b of bus.boxes) if (sat(b, box)) { const dx = box.x - b.x, dz = box.z - b.z, side = dx * b.c - dz * b.s, fwd = dx * b.s + dz * b.c, nx = Math.abs(side) / b.hw > Math.abs(fwd) / b.hd ? [Math.sign(side) * b.c, -Math.sign(side) * b.s] : [Math.sign(fwd) * b.s, Math.sign(fwd) * b.c]; c.ox += nx[0] * dt * 5; c.oz += nx[1] * dt * 5; const rel = Math.abs(bus.v) + c.v * .5; if (c.stun <= 0 && rel > .5) hit = { c, rel, front: Math.abs(fwd) / b.hd > Math.abs(side) / b.hw && fwd * bus.v > 0 }; c.stun = 2.5; c.v = 0; c.hit = true; } }
       if (c.stun <= 0 && (c.ox || c.oz)) { const m = Math.min(1, dt * Math.min(1.5, c.v * .4)); c.ox -= c.ox * m; c.oz -= c.oz * m; }
       c.x = O.x + c.ox; c.z = O.z + c.oz;

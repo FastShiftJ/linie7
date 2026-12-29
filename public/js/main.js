@@ -48,7 +48,7 @@ class Game {
   // --- Zustände ---
   dropBus() { this.works.clear(); this.fx.clear(); if (this.bus) { this.bus.dispose(); this.bus = null; } this.ride = null; }
   home() { this.state = 'home'; this.dropBus(); this.ui.hud(false); this.ui.tutorial(0, null); this.snd.hush(); this.climate(WINTER ? .5 : 0, WINTER, 0); this.sky2 = 17.6; this.sky.update(17.6, this.weather, this.camPos, { x: 0, z: 0 }, 99);
-    const a = award(this.data); if (a.length) { store(this.data); this.shopNote(`${a.length > 1 ? a.length + ' Erfolge' : 'Erfolg: ' + a[0].name} freigeschaltet: +${a.reduce((s, x) => s + x.eur, 0).toLocaleString('de-DE')} €`, 5000); } this.homeT ??= Math.random() * 50; this.line = null; this.traffic.count = Math.round(this.q.cars * this.data.set.traffic); this.ui.screen('home'); }
+    const a = award(this.data); if (a.length) { store(this.data); this.shopNote(`${a.length > 1 ? a.length + ' Erfolge' : 'Erfolg: ' + a[0].name} freigeschaltet: +${a.reduce((s, x) => s + x.eur, 0).toLocaleString('de-DE')} €`, 5000, true); } this.homeT ??= Math.random() * 50; this.line = null; this.traffic.count = Math.round(this.q.cars * this.data.set.traffic); this.ui.screen('home'); }
   climate(rain, cold = false, mist = 0) { this.weather = rain; this.sky.cold = cold ? 1 : 0; this.sky.mist = mist; this.snd.cold = this.people.winter = !!cold; }
   mkBus(id, liv) { this.scene.userData.bus = 1; const b = new Bus(this.scene, id, liv, this.data.upg, this.q.mq); return b; }
   depot() { const d = this.data, id = d.view || d.bus; this.state = 'depot'; this.dropBus(); this.ui.hud(false); this.snd.hush(); this.bus = this.mkBus(id, d.paint[id] || 'linie'); const l = laneOf('H2', 'H3'), p = l.poly.at(l.len * .62); this.bus.place(p.x, p.z, Math.atan2(p.tx, p.tz)); this.bus.setDest('7  Kranichhafen'); this.bus.light = true; this.bus.setView(0); this.depotT = 0; this.climate(0); this.sky2 = 15; this.sky.update(15, 0, this.camPos, this.bus, 99); this.traffic.clear(); this.ui.screen('depot'); }
@@ -58,7 +58,7 @@ class Game {
     for (const a of award(d)) { this.shopNote(`Erfolg: ${a.name} (+${a.eur} €)`); this.snd.award(); }
     store({ ...d, view: undefined }); if (this.bus.type !== (d.view || d.bus)) { const T = this.depotT; this.depot(); this.depotT = T; } else { this.bus.paint(d.paint[id] || 'linie'); this.ui.depot(); }
   }
-  shopNote(t, ms = 1900) { const e = document.createElement('div'); e.className = 'toast warn'; e.textContent = t; Object.assign(e.style, { position: 'fixed', left: '50%', top: '40%', transform: 'translateX(-50%)', zIndex: 50 }); document.body.append(e); setTimeout(() => e.remove(), ms); }
+  shopNote(t, ms = 1900, low = false) { const e = document.createElement('div'); e.className = 'toast warn' + (low ? ' shop' : ''); e.textContent = t; Object.assign(e.style, { position: 'fixed', left: '50%', top: '40%', transform: 'translateX(-50%)', zIndex: 50 }); document.body.append(e); setTimeout(() => e.remove(), ms); }
   resetSave() { reset(this.data); }
   start(mode, id, opt) {
     this.last_ = [mode, id, opt]; const d = this.data; delete d.view; this.snd.start(); this.dropBus(); const L = this.line = [...LINES, ...SPECIALS].find(l => l.id === id), type = mode === 'tut' ? 'stadt' : d.bus; this.mode = mode; this.bus = this.mkBus(type, d.paint[type] || 'linie');
@@ -110,14 +110,14 @@ class Game {
   step(dt, inp) {
     this.sigT += dt; env.uTime.value += dt; const b = this.bus, r = this.ride; if (this.state === 'drive') {
       if (!inp) inp = this.input.read(dt); if (r.over) inp = { thr: 0, brk: .6, steer: 0 }; const tyre = 1 - .13 * (this.data.upg.reifen || 0), loss = Math.max(.22 * env.uWet.value, (r.icy ? .64 : .38) * env.uSnow.value * tyre); const ev = b.step(dt, inp, loss, this.world); r.rainOn = this.sky.rain; r.step(dt, ev, this.sigT); this.half = !this.half;
-      if (this.half) { const d2 = dt * 2, st = r.next, yb = b.bl === -1 && b.doorT === 0 && Math.abs(b.v) < 6 && r.left && r.cur ? { lane: r.cur.l, s: Math.max(0, r.cur.u - TRIM - b.d.L) } : null, h = this.traffic.update(d2, this.sigT, b, b, this.peds.crossing, yb); if (h) r.carHit(h); this.pq = d2; }
+      if (this.half) { const tn = r.path.turns.find(q => q.end + 14 > r.s); b.into = tn && tn.s - r.s < 60 ? tn.opp : null; const d2 = dt * 2, st = r.next, yb = b.bl === -1 && b.doorT === 0 && Math.abs(b.v) < 6 && r.left && r.cur ? { lane: r.cur.l, s: Math.max(0, r.cur.u - TRIM - b.d.L) } : null, h = this.traffic.update(d2, this.sigT, b, b, this.peds.crossing, yb); if (h) r.carHit(h); this.pq = d2; }
       this.sky2 += dt * (this.mode === 'free' ? 1 / 45 : 8 / 3600); if (this.mode === 'free') { this.wetT -= dt; if (this.wetT < 0) { this.wetT = 70 + Math.random() * 90; this.weather = this.weather > .1 ? 0 : Math.random() < .5 ? .4 + Math.random() * .6 : 0; } }
       if (this.sky.rain > .75 && !this.sky.cold && (this.boltT -= dt) < 0) { this.boltT = 22 + Math.random() * 35; this.bolt = .5; setTimeout(() => this.state === 'drive' && this.snd.thunder(), 900 + Math.random() * 1200); } else if (this.line.id === 4 && this.mode === 'line' && this.weather === LINES[2].rain && this.wetT > 0) this.wetT -= dt;
       if (this.tut && this.tut.s && !r.over) { this.tut.t += dt; const s = this.tut.s[this.tut.i]; if (s && this.tut.t > .8 && s[2](this.tut.t)) this.tutNext(); } if (this.endT > 0 && (this.endT -= dt) <= 0) this.showResult();
     } else if (this.state === 'home') { this.half = !this.half; if (this.half) this.traffic.update(dt * 2, this.sigT, this.camPos, NOBUS, this.peds.crossing, null); }
   }
   crowd(dt) { // Personen zeichnen (einmal pro Bild)
-    const P = this.people; P.begin(); if (this.state === 'depot') { P.end(); return; } const b = this.bus || NOBUS, f = this.ride ? this.bus : this.camPos; const hit = this.peds.update(dt, this.sigT, f, b, this.traffic, this.sky.rain); if (hit && this.ride) this.ride.pedHit(); if (this.ride) this.ride.draw(); this.works.update(this.now || 0, P); P.end();
+    const P = this.people; P.begin(); if (this.state === 'depot') { P.end(); return; } const b = this.bus || NOBUS, f = this.ride ? this.bus : this.camPos; const hit = this.peds.update(dt, this.sigT, f, b, this.traffic, this.sky.rain); if (hit && this.ride) this.ride.pedHit(hit); if (this.ride) this.ride.draw(); this.works.update(this.now || 0, P); P.end();
   }
   // --- Kameras ---
   camera_(dt, t) {

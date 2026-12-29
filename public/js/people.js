@@ -65,8 +65,8 @@ export class Pedestrians {
       } else if (p.st === 'corner') {
         const c = p.path[p.k]; tx = c[0]; tz = c[1]; if (Math.hypot(tx - p.x, tz - p.z) < .5 && ++p.k >= p.path.length) { const a = p.next; p.e = a.e; p.side = (p.nr ? 0 : 1) ^ (a.end ? 1 : 0); p.dir = a.end ? -1 : 1; p.s = a.end ? a.e.len - TRIM - 2.4 : TRIM + 2.4; p.st = 'walk'; }
       } else if (p.st === 'wait') {
-        mv = 0; p.wait += dt; const go = p.n.signal ? signal(p.n, p.a.group, t) === 0 && greenLeft(p.n, 1 - p.a.group, t) > 6 : this.gap(p, bus, traffic); tx = p.x; tz = p.z; const u = TRIM + 2.4, s = p.a.end ? p.e.len - u : u, o = this.spot(p.e, 1 - p.side, s); p.ry = Math.atan2(o.x - p.x, o.z - p.z); if (go) { p.st = 'cross'; p.ox = o.x; p.oz = o.z; }
-      } else { tx = p.ox; tz = p.oz; mv = p.v * 1.25; this.crossing.push(p); if (Math.hypot(tx - p.x, tz - p.z) < .4) { p.side = 1 - p.side; p.dir = -p.dir; p.dir = p.a.end ? -1 : 1; p.s = p.a.end ? p.e.len - TRIM - 2.4 : TRIM + 2.4; p.st = 'walk'; } }
+        mv = 0; p.wait += dt; const go = p.n.signal ? signal(p.n, p.a.group, t) === 0 && greenLeft(p.n, 1 - p.a.group, t) > 6 && !(Math.abs(bus.v) > .6 && Math.hypot(bus.x - p.x, bus.z - p.z) < 16) : this.gap(p, bus, traffic); tx = p.x; tz = p.z; const u = TRIM + 2.4, s = p.a.end ? p.e.len - u : u, o = this.spot(p.e, 1 - p.side, s); p.ry = Math.atan2(o.x - p.x, o.z - p.z); if (go) { p.st = 'cross'; p.ox = o.x; p.oz = o.z; }
+      } else { tx = p.ox; tz = p.oz; mv = p.v * 1.25; this.crossing.push(p); { const d = Math.hypot(tx - p.x, tz - p.z) || 1; if (Math.abs(bus.v) > .6 && bus.hitPoint(p.x + (tx - p.x) / d * 1.5, p.z + (tz - p.z) / d * 1.5, .6)) mv = 0; } if (Math.hypot(tx - p.x, tz - p.z) < .4) { p.side = 1 - p.side; p.dir = -p.dir; p.dir = p.a.end ? -1 : 1; p.s = p.a.end ? p.e.len - TRIM - 2.4 : TRIM + 2.4; p.st = 'walk'; } }
       if (mv) { const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d > .01) { const m = Math.min(d, mv * dt * (p.st === 'walk' ? 1.6 : 1)); p.x += dx / d * m; p.z += dz / d * m; if (d > .02) { let w = Math.atan2(dx, dz) - p.ry; w = Math.atan2(Math.sin(w), Math.cos(w)); p.ry += w * Math.min(1, dt * 8); } } p.l.ph += dt * mv * 4.6; }
       // Ausweichsprung vor dem Bus
       const b = bus.hitPoint(p.x, p.z, .35); if (b && Math.abs(bus.v) > .6) { p.jump = .9; p.jx = b.x; p.jz = b.z; hit = p; }
@@ -75,5 +75,5 @@ export class Pedestrians {
     return hit;
   }
   corner(p) { const n = p.n, i = p.a.i, N = n.arms.length, j = p.right ? i : (i + N - 1) % N, c = cornerCurve(n, j, HW + OFF); p.path = p.right ? c : c.reverse(); p.next = n.arms[p.right ? (i + 1) % N : (i + N - 1) % N]; p.nr = !p.right; if (p.next.e.kind === 'l') { p.next = p.a; p.nr = p.right; p.path = [[p.x, p.z]]; } }
-  gap(p, bus, traffic) { if (p.wait < .8) return false; const x = p.n.x + (p.x - p.n.x) * .8, z = p.n.z + (p.z - p.n.z) * .8; if (Math.hypot(bus.x - x, bus.z - z) < 14 + Math.abs(bus.v) * 4.5) return false; for (const c of traffic.cars) if (c.v > 2 && Math.hypot(c.x - x, c.z - z) < 8 + c.v * 2.2) return false; return true; }
+  gap(p, bus, traffic) { if (p.wait < .8) return false; const x = p.n.x + (p.x - p.n.x) * .8, z = p.n.z + (p.z - p.n.z) * .8; if (Math.hypot(bus.x - x, bus.z - z) < 14 + Math.abs(bus.v) * (this.p.winter ? 6 : 4.5)) return false; for (const c of traffic.cars) if (c.v > 2 && Math.hypot(c.x - x, c.z - z) < 8 + c.v * 2.2) return false; return true; }
 }

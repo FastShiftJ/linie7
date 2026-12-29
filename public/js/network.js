@@ -197,11 +197,11 @@ export function buildPath(startLane, stopList, wide = 0) {
     if (k < ls.length - 1) {
       const c = conn(l, ls[k + 1]), i0 = pts.length - 1; signals.push({ i: i0, node: c.node, arm: armOf(c.node, l.e), c });
       for (let i = 0; i <= c.poly.n; i++) push(c.poly.x[i], c.poly.z[i]);
-      if (c.turn !== 's') turns.push({ i: i0, j: pts.length - 1, dir: c.turn });
+      if (c.turn !== 's') turns.push({ i: i0, j: pts.length - 1, dir: c.turn, opp: lanes.find(l => l.e === c.to.e && l !== c.to) });
     }
   });
   let cum = [0]; const measure = () => { for (let i = 1; i < pts.length; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); }; measure();
-  if (wide > 0) { const mv = new Float32Array(pts.length); for (const t of turns) if (t.dir === 'r') { const a = cum[t.i], b = cum[t.j], m = b - a; for (let i = 0; i < pts.length; i++) if (cum[i] > a - 15 && cum[i] < b + 13) mv[i] = Math.max(mv[i], wide * smooth(a - 15, a + m * .3, cum[i]) * (1 - smooth(b - m * .3, b + 13, cum[i]))); }
+  if (wide > 0) { const mv = new Float32Array(pts.length); for (const t of turns) if (t.dir === 'r') { const a = cum[t.i], b = cum[t.j], m = b - a; for (let i = 0; i < pts.length; i++) if (cum[i] > a - 15 && cum[i] < b + 13) mv[i] = Math.max(mv[i], wide * smooth(a - 15, a + m * .3, cum[i]) * (1 - smooth(a + m * .45, b + 3, cum[i]))); }
     const o = pts.map((p, i) => { if (!mv[i]) return p; const q = pts[Math.max(0, i - 1)], r = pts[Math.min(pts.length - 1, i + 1)], tx = r[0] - q[0], tz = r[1] - q[1], l = Math.hypot(tx, tz) || 1; return [p[0] + tz / l * mv[i], p[1] - tx / l * mv[i]]; }); o.forEach((p, i) => pts[i] = p); measure(); }
   for (const t of turns) { t.s = cum[t.i]; t.end = cum[t.j]; } for (const m of marks) m.s = cum[m.i] + m.o; for (const s of signals) s.s = cum[s.i];
   const poly = new Poly(pts, 1);
